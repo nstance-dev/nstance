@@ -14,7 +14,7 @@ output "zone" {
 
 output "server_ips" {
   description = "List of server private IPs"
-  value       = [aws_network_interface.server_leader.private_ip]
+  value       = [local.leader_ip]
 }
 
 output "server_ids" {

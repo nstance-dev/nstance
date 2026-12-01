@@ -131,7 +131,13 @@ variable "zone" {
 variable "server_subnet" {
   description = "Subnet role key from network.subnets for server instances"
   type        = string
-  default     = "nstance"
+  default     = "nstance-server"
+}
+
+variable "server_leader_subnet" {
+  description = "Subnet role for Google leader Dynamic NICs; must differ from server_subnet"
+  type        = string
+  default     = "nstance-leader"
 }
 
 variable "server_instance_type" {
@@ -310,17 +316,19 @@ variable "agent_spot_poll_interval" {
 
 variable "templates" {
   description = "Instance templates. If empty, a default template is used. Custom templates inherit default userdata and image args unless explicitly overridden."
-  type = map(object({
-    kind          = string
-    arch          = string
-    instance_type = optional(string, "")
-    machine_type  = optional(string, "")
-    args          = optional(any, {})
-    vars          = optional(map(string), {})
-    files         = optional(any, {})
-    userdata      = optional(any, null)
-  }))
-  default = {}
+  # A map constraint would require every template's files and args to share a type.
+  type     = any
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = try(alltrue([
+      for template in values(var.templates) :
+      template.kind != null && can(tostring(template.kind)) &&
+      template.arch != null && can(tostring(template.arch))
+    ]), false)
+    error_message = "Templates must be keyed by name, with kind and arch strings in each template."
+  }
 }
 
 variable "certificates" {

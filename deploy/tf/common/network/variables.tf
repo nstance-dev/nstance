@@ -103,8 +103,10 @@ variable "subnets" {
     
     Each subnet definition is an object with:
     - ipv4_cidr   (string, optional) - Create a new subnet with this CIDR. Mutually exclusive with 'existing'.
+    - ipv4_enabled (bool, optional, Google only) - Inherits the network setting when omitted. Public and NAT gateway subnets retain their IPv4 CIDR regardless.
     - ipv6_netnum (number, optional) - Subnet number (0-255) for auto-computed IPv6 /64 from VPC's /56.
     - ipv6_cidr   (string, optional) - Explicit IPv6 CIDR (alternative to ipv6_netnum).
+    - public_ipv6 (bool, default false, Google only) - Use external IPv6 addresses for direct internet access. Google allocates the prefix; no IPv6 CIDR is needed.
     - existing    (string, optional) - Reference an existing subnet ID. Mutually exclusive with 'ipv4_cidr'.
     - public      (bool, default false) - Route via IGW, assign public IPs on launch.
     - nat_gateway (bool, default false) - Use this public subnet for the selected NAT mode. Requires public = true.
@@ -112,6 +114,8 @@ variable "subnets" {
     - shards      (list of strings, optional) - Restrict to specific shards.
     
     Routing behavior:
+    - For subnets this module creates under the nstance-server role, internet access is configured automatically. With provider-managed NAT, servers use the NAT gateway in the public subnet role unless another role is specified with nat_subnet. Otherwise, servers use direct internet access.
+    - If you reference a subnet using existing, or use a server role name other than nstance-server, you must configure its internet access yourself so servers can start before the NAT instances they manage.
     - public = true: associates subnet with public route table (IGW route)
     - nat_subnet = "X": routes translated egress through the selected NAT mode in role "X" for the same zone
     - Neither: no route table association (isolated or user-managed)

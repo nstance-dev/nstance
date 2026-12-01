@@ -500,7 +500,7 @@ The `shard` block defines the Nstance Server process and shard-local infrastruct
 * `infra` - infrastructure provider (`aws`, `google`, `mock`, `tmux`, or `proxmox`), region, zone, and provider-specific options.
 * `bind` - addresses the server listens on.
 * `advertise` - addresses clients should connect to.
-* `leader_network` - stable shard leader IP configuration.
+* `leader_network` - stable shard leader IP configuration: `ip`, plus `interface_id` (ENI ID) on AWS or `address_name` (reserved address name) on Google Cloud.
 * `subnet_pools` - maps subnet pool IDs to provider subnet IDs.
 * `dynamic_subnet_pools` - optional list limiting which subnet pools dynamic groups can use.
 * `request_timeout` - provider request timeout.

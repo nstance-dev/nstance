@@ -21,7 +21,7 @@ Nstance uses Compute Engine for virtual machine lifecycle management across mult
 - **Instance Provisioning**: Creating new VM instances with custom configurations
 - **Instance Termination**: Deleting unhealthy or expired instances
 - **Health Monitoring**: Querying instance status for reconciliation decisions
-- **Leader Network Management**: Assigning/removing alias IPs for shard leadership
+- **Leader Network Management**: Moving a reserved address between server Dynamic NICs
 - **Capacity Planning**: Checking subnet IP address availability
 - **Load Balancing**: Managing instance group membership
 
@@ -91,7 +91,9 @@ Manages unmanaged instance groups for service exposure via load balancers:
 | `instances.delete` | `compute.instances.delete` | Delete instances |
 | `instances.get` | `compute.instances.get` | Query instance status/metadata |
 | `instances.list` | `compute.instances.list` | List instances with label filters |
-| `instances.updateNetworkInterface` | `compute.instances.updateNetworkInterface` | Assign/remove alias IPs for leader network |
+| `instances.addNetworkInterface` | `compute.instances.addNetworkInterface` | Attach the leader Dynamic NIC |
+| `instances.deleteNetworkInterface` | `compute.instances.deleteNetworkInterface` | Release the leader Dynamic NIC |
+| `addresses.get` | `compute.addresses.get` | Find the reserved leader address and its current attachment |
 | `subnetworks.get` | `compute.subnetworks.get` | Check subnet IP availability |
 | `instanceGroups.addInstances` | `compute.instanceGroups.update` | Register instances with instance groups |
 | `instanceGroups.removeInstances` | `compute.instanceGroups.update` | Deregister instances from instance groups |
@@ -198,13 +200,14 @@ The agent also supports reading instance ID from the cloud-init cache as a fast 
 
 ## Leader Network Management
 
-On Google Cloud, leader network assignment uses **alias IP ranges** instead of ENIs (as on AWS):
+Nstance moves a **Dynamic NIC** (`nic0.2`) to the elected leader, so clients can keep using the same internal IP address after failover.
 
-- **Assign**: Adds a `/32` alias IP range to the instance's primary network interface (`nic0`)
-- **Release**: Removes the alias IP range from the network interface
-- Both operations use `instances.updateNetworkInterface` with the NIC fingerprint for safe concurrent updates
+- **Server Subnet**: `nstance-server` holds each server's permanent network interface
+- **Leader Subnet**: `nstance-leader` holds the movable leader address and must be separate from the server subnet
+- **Address Family**: The leader prefers IPv6, using IPv4 only when IPv6 is disabled
+- **Internet Access**: With Nstance-managed NAT, servers use their own external addresses so they can start independently. With provider-managed NAT, they use Cloud NAT.
 
-This allows the shard leader to be reachable at a stable internal IP address regardless of which instance currently holds leadership.
+The example userdata configures Google's guest agent automatically. Custom images need guest agent version 20251205.00 or later, with `vlan_setup_enabled` and `manage_primary_nic` enabled under `[NetworkInterfaces]`.
 
 ## Troubleshooting
 
@@ -213,7 +216,7 @@ This allows the shard leader to be reachable at a stable internal IP address reg
 1. **IAM Permission Errors**: Verify the service account has all required permissions listed above
 2. **GCS Access Denied**: Check bucket-level IAM policies and ensure the service account has `storage.objects.*` permissions
 3. **Instance Creation Failures**: Verify subnet capacity, quota limits, and that the specified machine type is available in the target zone
-4. **Leader Network Issues**: Ensure the alias IP range is within the subnet's secondary range (if applicable)
+4. **Leader Network Issues**: Check the reserved address, separate leader subnet, and Google guest-agent version/configuration. Inspect `nic0.2` on the elected server.
 5. **Secret Manager Errors**: Confirm the `project_id` is correct and the service account has Secret Manager permissions
 6. **Instance Group Errors**: Verify the instance group exists in the correct zone and the instance is in the same network
 

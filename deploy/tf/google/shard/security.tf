@@ -6,6 +6,12 @@
 # Server Firewall Rules
 # ============================================================================
 
+locals {
+  # Include external server IPv6 addresses so servers can reach each other for election.
+  # External addressing does not authorize inbound traffic from the internet.
+  server_ipv6_sources = compact([var.network.vpc_cidr_ipv6, data.google_compute_subnetwork.server.external_ipv6_prefix])
+}
+
 # Health check endpoint (HTTP)
 resource "google_compute_firewall" "server_health" {
   name    = "${local.name_prefix}-server-health-${var.shard}"
@@ -31,7 +37,7 @@ resource "google_compute_firewall" "server_health_ipv6" {
     ports    = [local.health_port]
   }
 
-  source_ranges = [var.network.vpc_cidr_ipv6]
+  source_ranges = local.server_ipv6_sources
   target_tags   = ["nstance-server-${var.shard}"]
 }
 
@@ -60,7 +66,7 @@ resource "google_compute_firewall" "server_grpc_ipv6" {
     ports    = ["${local.election_port}-${local.agent_port}"]
   }
 
-  source_ranges = [var.network.vpc_cidr_ipv6]
+  source_ranges = local.server_ipv6_sources
   target_tags   = ["nstance-server-${var.shard}"]
 }
 
@@ -143,5 +149,5 @@ resource "google_compute_firewall" "internal_ipv6" {
     protocol = "58"
   }
 
-  source_ranges = [var.network.vpc_cidr_ipv6]
+  source_ranges = local.server_ipv6_sources
 }

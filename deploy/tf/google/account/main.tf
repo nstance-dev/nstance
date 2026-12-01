@@ -88,6 +88,9 @@ resource "google_project_iam_custom_role" "server_network_control" {
   description = "Manage Nstance load-balancer membership and NAT routes"
   permissions = [
     "compute.forwardingRules.list",
+    "compute.addresses.get",
+    "compute.instances.addNetworkInterface",
+    "compute.instances.deleteNetworkInterface",
     "compute.networkEndpointGroups.attachNetworkEndpoints",
     "compute.networkEndpointGroups.detachNetworkEndpoints",
     "compute.networkEndpointGroups.get",

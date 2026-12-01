@@ -15,6 +15,10 @@ for command in curl python3; do
   fi
 done
 
+# Install runtime dependencies
+apt-get update -o Acquire::Retries=3
+apt-get install -y -o Acquire::Retries=3 sqlite3
+
 # Provider-specific setup
 %{ if provider == "aws" && enable_ssm ~}
 # If enabled, ensure SSM Agent is installed and running
@@ -30,10 +34,106 @@ else
   systemctl enable --now amazon-ssm-agent
 fi
 %{ endif ~}
+%{ if provider == "google" ~}
+# Dynamic NICs require VLAN management in the Google guest agent.
+apt-get install -y -o Acquire::Retries=3 google-guest-agent iproute2
+GUEST_AGENT_VERSION=$(dpkg-query -W -f='$${Version}' google-guest-agent)
+dpkg --compare-versions "$GUEST_AGENT_VERSION" ge 20251205.00 || {
+  echo "ERROR: Google Dynamic NICs require google-guest-agent 20251205.00 or later" >&2
+  exit 1
+}
+GUEST_CONFIG_CHANGED=$(python3 - <<'PY'
+import configparser
+import pathlib
 
-# Install runtime dependencies
-apt-get update -o Acquire::Retries=3
-apt-get install -y -o Acquire::Retries=3 sqlite3
+path = pathlib.Path('/etc/default/instance_configs.cfg')
+config = configparser.ConfigParser(interpolation=None)
+config.read(path)
+section = 'NetworkInterfaces'
+keys = ('vlan_setup_enabled', 'manage_primary_nic')
+if not all(config.getboolean(section, key, fallback=False) for key in keys):
+    if not config.has_section(section):
+        config.add_section(section)
+    for key in keys:
+        config.set(section, key, 'true')
+    with path.open('w') as output:
+        config.write(output)
+    print('changed')
+PY
+)
+if [ "$GUEST_CONFIG_CHANGED" = changed ]; then
+  # New images run the core agent as a plugin. Starting the legacy service
+  # alongside it would leave two agents managing the same interfaces.
+  if systemctl is-active --quiet google-guest-agent-manager.service; then
+    systemctl restart google-guest-agent-manager.service
+  else
+    systemctl restart google-guest-agent.service
+  fi
+fi
+PRIMARY_MAC=$(curl -fsS --max-time 10 -H "Metadata-Flavor: Google" \
+  http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/mac)
+PRIMARY_IFACE=""
+for path in /sys/class/net/*; do
+  if [ "$(cat "$path/address")" = "$PRIMARY_MAC" ]; then
+    PRIMARY_IFACE=$(basename "$path")
+    break
+  fi
+done
+[ -n "$PRIMARY_IFACE" ] || { echo "ERROR: Cannot find Google's primary NIC" >&2; exit 1; }
+
+# Debian's wildcard Netplan configuration wins over the guest agent's NIC
+# configuration, hiding its VLAN declarations. Keep a backup, but only retire
+# the fallback after the agent has written its replacement for the primary NIC.
+if [ -f /etc/netplan/90-default.yaml ]; then
+  for _ in $(seq 1 30); do
+    [ -s "/run/systemd/network/10-netplan-$PRIMARY_IFACE.network" ] && break
+    sleep 1
+  done
+  [ -s "/run/systemd/network/10-netplan-$PRIMARY_IFACE.network" ] || {
+    echo "ERROR: Google guest agent has not configured the primary NIC" >&2
+    exit 1
+  }
+  mv /etc/netplan/90-default.yaml /etc/netplan/90-default.yaml.disabled
+  netplan apply
+fi
+%{ if leader_ipv4 != "" ~}
+# Keep replies from the leader IPv4 address on its Dynamic NIC. Networkd owns
+# these routes and rules, including removing them when the NIC is detached.
+systemctl is-active --quiet systemd-networkd || {
+  echo "ERROR: IPv4 leader routing requires systemd-networkd (the Debian 13 default)" >&2
+  exit 1
+}
+
+# Google generates networkd files directly or through Netplan. Drop-ins keep
+# its MAC, MTU and DHCP configuration intact. VLAN 2 is Nstance's leader NIC.
+for config in "10-netplan-gcp.$PRIMARY_IFACE.2" "10-netplan-a-gcp.$PRIMARY_IFACE.2" "20-gcp.$PRIMARY_IFACE.2-google-guest-agent"; do
+  mkdir -p "/etc/systemd/network/$config.network.d"
+  cat > "/etc/systemd/network/$config.network.d/90-nstance-routing.conf" <<'NETWORK'
+# Nstance <https://nstance.dev>
+# Copyright The Nstance Authors
+# SPDX-License-Identifier: Apache-2.0
+
+[DHCPv4]
+RouteTable=102
+UseDNS=false
+UseNTP=false
+
+# Google supplies subnet routes over DHCP, but no default route for this NIC.
+[Route]
+Destination=0.0.0.0/0
+Gateway=${leader_ipv4_gateway}
+GatewayOnLink=true
+Table=102
+
+[RoutingPolicyRule]
+From=${leader_ipv4}/32
+Table=102
+Priority=102
+NETWORK
+done
+networkctl reload
+%{ endif ~}
+%{ endif ~}
 
 # Create data directory
 mkdir -p /var/lib/nstance-server

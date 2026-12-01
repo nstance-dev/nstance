@@ -25,8 +25,11 @@ module "network" {
     "public" = {
       "us-central1-a" = [{ ipv4_cidr = "172.18.0.0/24", public = true, nat_gateway = true }]
     }
-    "nstance" = {
+    "nstance-server" = {
       "us-central1-a" = [{ ipv4_cidr = "172.18.1.0/28", nat_subnet = "public" }]
+    }
+    "nstance-leader" = {
+      "us-central1-a" = [{ ipv4_cidr = "172.18.2.0/28" }]
     }
   }
 }

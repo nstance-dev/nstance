@@ -9,8 +9,8 @@
 locals {
   nstance_version = var.nstance_version != "" ? var.nstance_version : "latest"
   github_repo     = "nstance-dev/nstance"
-  leader_ip       = var.network.ipv4_enabled ? aws_network_interface.server_leader.private_ip : one(aws_network_interface.server_leader.ipv6_addresses)
-  leader_host     = var.network.ipv4_enabled ? local.leader_ip : "[${local.leader_ip}]"
+  leader_ip       = var.network.ipv6_enabled ? one(aws_network_interface.server_leader.ipv6_addresses) : aws_network_interface.server_leader.private_ip
+  leader_host     = var.network.ipv6_enabled ? "[${local.leader_ip}]" : local.leader_ip
 
   agent_userdata_vars = {
     nstance_version       = local.nstance_version
@@ -93,10 +93,10 @@ locals {
           ImageId = try(var.templates[name].arch, "arm64") == "amd64" ? "{{ .Image.debian_13_amd64 }}" : "{{ .Image.debian_13_arm64 }}"
         }
       },
-      try(var.templates[name].instance_type, "") != "" ? { instance_type = var.templates[name].instance_type } : {},
-      length(try(var.templates[name].args, {})) > 0 ? { args = var.templates[name].args } : {},
-      length(try(var.templates[name].vars, {})) > 0 ? { vars = var.templates[name].vars } : {},
-      length(try(var.templates[name].files, {})) > 0 ? { files = var.templates[name].files } : {},
+      try(length(var.templates[name].instance_type), 0) > 0 ? { instance_type = var.templates[name].instance_type } : {},
+      try(length(var.templates[name].args), 0) > 0 ? { args = var.templates[name].args } : {},
+      try(length(var.templates[name].vars), 0) > 0 ? { vars = { for key, value in var.templates[name].vars : key => tostring(value) } } : {},
+      try(length(var.templates[name].files), 0) > 0 ? { files = var.templates[name].files } : {},
       try(var.templates[name].userdata, null) != null ? { userdata = var.templates[name].userdata } : {}
     )
   }

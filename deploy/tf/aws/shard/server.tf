@@ -65,16 +65,18 @@ locals {
 
   # Server userdata - rendered from template with Terraform variables
   default_server_userdata = templatefile("${path.module}/templates/server-userdata.sh.tpl", {
-    nstance_version = local.nstance_version
-    github_repo     = local.github_repo
-    binary_url      = var.nstance_server_binary_url
-    provider        = "aws"
-    storage         = "s3"
-    aws_region      = local.region
-    google_project  = ""
-    bucket          = var.cluster.bucket
-    shard           = var.shard
-    enable_ssm      = var.enable_ssm
+    nstance_version     = local.nstance_version
+    github_repo         = local.github_repo
+    binary_url          = var.nstance_server_binary_url
+    provider            = "aws"
+    storage             = "s3"
+    aws_region          = local.region
+    google_project      = ""
+    bucket              = var.cluster.bucket
+    shard               = var.shard
+    enable_ssm          = var.enable_ssm
+    leader_ipv4         = ""
+    leader_ipv4_gateway = ""
   })
   server_userdata = coalesce(var.server_userdata, local.default_server_userdata)
 }

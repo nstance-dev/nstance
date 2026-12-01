@@ -174,7 +174,8 @@ type ErrorExitJitterConfig struct {
 // This enables a stable IP address to be assigned when acquiring leadership.
 type LeaderNetworkConfig struct {
 	IP          string `json:"ip,omitempty"`           // Stable leader IP address (ENI private IP for AWS, reserved IP for Google Cloud)
-	InterfaceID string `json:"interface_id,omitempty"` // Provider resource ID: ENI ID for AWS; empty for Google Cloud (which uses alias IP)
+	InterfaceID string `json:"interface_id,omitempty"` // AWS leader ENI ID; unused for Google Cloud
+	AddressName string `json:"address_name,omitempty"` // Google Cloud reserved address used by a Dynamic NIC
 }
 
 // SecretProviderConfig defines fields shared by secrets provider configurations.
@@ -795,6 +796,10 @@ func (c *Config) validateLeaderNetwork() error {
 	case "aws":
 		if c.Shard.LeaderNetwork.InterfaceID == "" {
 			return fmt.Errorf("shard.leader_network.interface_id is required for AWS provider (ENI ID)")
+		}
+	case "google":
+		if c.Shard.LeaderNetwork.AddressName == "" {
+			return fmt.Errorf("shard.leader_network.address_name is required for Google provider (reserved address name)")
 		}
 	}
 

@@ -81,7 +81,7 @@ module "network_aws" {
     "public" = {
       "us-west-2a" = [{ ipv4_cidr = "172.18.0.0/28", ipv6_netnum = 0, public = true, nat_gateway = true }]
     }
-    "nstance" = {
+    "nstance-server" = {
       "us-west-2a" = [{ ipv4_cidr = "172.18.1.0/28", ipv6_netnum = 1, nat_subnet = "public" }]
     }
     "workers" = {
@@ -117,8 +117,11 @@ module "network_google" {
     "public" = {
       "us-central1-a" = [{ ipv4_cidr = "172.19.0.0/28", ipv6_netnum = 0, public = true, nat_gateway = true }]
     }
-    "nstance" = {
+    "nstance-server" = {
       "us-central1-a" = [{ ipv4_cidr = "172.19.1.0/28", ipv6_netnum = 1, nat_subnet = "public" }]
+    }
+    "nstance-leader" = {
+      "us-central1-a" = [{ ipv4_cidr = "172.19.2.0/28", ipv6_netnum = 2 }]
     }
     "workers" = {
       "us-central1-a" = [{ ipv4_cidr = "172.19.10.0/24", ipv6_netnum = 10, nat_subnet = "public" }]

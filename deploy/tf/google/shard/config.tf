@@ -10,7 +10,7 @@ locals {
   nstance_version = var.nstance_version != "" ? var.nstance_version : "latest"
   github_repo     = "nstance-dev/nstance"
   leader_ip       = google_compute_address.server_leader.address
-  leader_host     = var.network.ipv4_enabled ? local.leader_ip : "[${local.leader_ip}]"
+  leader_host     = var.network.ipv6_enabled ? "[${local.leader_ip}]" : local.leader_ip
 
   agent_userdata_vars = {
     nstance_version       = local.nstance_version
@@ -92,10 +92,10 @@ locals {
           SourceImage = "projects/debian-cloud/global/images/family/debian-13"
         }
       },
-      try(var.templates[name].machine_type, "") != "" ? { instance_type = var.templates[name].machine_type } : {},
-      length(try(var.templates[name].args, {})) > 0 ? { args = var.templates[name].args } : {},
-      length(try(var.templates[name].vars, {})) > 0 ? { vars = var.templates[name].vars } : {},
-      length(try(var.templates[name].files, {})) > 0 ? { files = var.templates[name].files } : {},
+      try(length(var.templates[name].machine_type), 0) > 0 ? { instance_type = var.templates[name].machine_type } : {},
+      try(length(var.templates[name].args), 0) > 0 ? { args = var.templates[name].args } : {},
+      try(length(var.templates[name].vars), 0) > 0 ? { vars = { for key, value in var.templates[name].vars : key => tostring(value) } } : {},
+      try(length(var.templates[name].files), 0) > 0 ? { files = var.templates[name].files } : {},
       try(var.templates[name].userdata, null) != null ? { userdata = var.templates[name].userdata } : {}
     )
   }
@@ -140,14 +140,15 @@ resource "google_storage_bucket_object" "shard_config" {
             }
           }
           leader_network = {
-            ip = local.leader_ip
+            ip           = local.leader_ip
+            address_name = google_compute_address.server_leader.name
           }
           bind = {
-            health_addr       = var.cluster.server_config.bind.health_addr
-            election_addr     = var.cluster.server_config.bind.election_addr
-            registration_addr = "${local.leader_ip}:${local.registration_port}"
-            operator_addr     = "${local.leader_ip}:${local.operator_port}"
-            agent_addr        = "${local.leader_ip}:${local.agent_port}"
+            health_addr       = var.network.ipv6_enabled && startswith(var.cluster.server_config.bind.health_addr, "0.0.0.0:") ? "[::]:${local.health_port}" : var.cluster.server_config.bind.health_addr
+            election_addr     = var.network.ipv6_enabled && startswith(var.cluster.server_config.bind.election_addr, "0.0.0.0:") ? "[::]:${local.election_port}" : var.cluster.server_config.bind.election_addr
+            registration_addr = "${local.leader_host}:${local.registration_port}"
+            operator_addr     = "${local.leader_host}:${local.operator_port}"
+            agent_addr        = "${local.leader_host}:${local.agent_port}"
           }
           advertise = {
             health_addr       = ":${local.health_port}"

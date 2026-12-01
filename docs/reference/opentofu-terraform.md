@@ -221,7 +221,7 @@ module "network" {
         nat_gateway = true
       }]
     }
-    "nstance" = {
+    "nstance-server" = {
       "us-west-2a" = [{
         ipv4_cidr   = "172.18.1.0/28"
         ipv6_netnum = 1
@@ -247,7 +247,7 @@ module "network" {
   nat_mode      = "nstance"
 
   subnets = {
-    "nstance" = {
+    "nstance-server" = {
       "us-west-2a" = [{
         ipv4_cidr  = "172.18.1.0/28"
         nat_subnet = "public"
@@ -296,7 +296,7 @@ module "network" {
       }]
     }
     # Nstance Server subnet routes through NAT
-    "nstance" = {
+    "nstance-server" = {
       "us-west-2a" = [{
         ipv4_cidr  = "172.18.1.0/28"
         nat_subnet = "public"
@@ -322,7 +322,7 @@ module "shard" {
 
   shard   = "us-west-2a"
   zone    = "us-west-2a"
-  # server_subnet defaults to "nstance" - uses first subnet from that role in zone
+  # server_subnet defaults to "nstance-server" - uses first subnet from that role in zone
 
   groups = {
     "default" = {
@@ -386,7 +386,7 @@ module "network" {
     }
 
     # Server subnets for nstance-server instances
-    "nstance" = {
+    "nstance-server" = {
       "us-east-1a" = [{ ipv4_cidr = "10.0.10.0/28", nat_subnet = "public" }]
       "us-east-1b" = [{ ipv4_cidr = "10.0.11.0/28", nat_subnet = "public" }]
       "us-east-1c" = [{ ipv4_cidr = "10.0.12.0/28", nat_subnet = "public" }]
@@ -798,7 +798,7 @@ replace the template userdata with their own hardened host configuration.
 | `network` | Network module output (includes `subnets` with metadata) | - |
 | `shard` | Unique shard identifier (must be in `cluster.shards` if set) | - |
 | `zone` | Availability zone | - |
-| `server_subnet` | Subnet role key from `network.subnets` for server instances | `"nstance"` |
+| `server_subnet` | Subnet role key from `network.subnets` for server instances | `"nstance-server"` |
 | `dynamic_subnet_pools` | List of subnet pools allowed for dynamic groups (empty = all) | `[]` |
 | `groups` | Map of group configurations (each group references a role from network subnets) | - |
 | `templates` | Instance templates (if empty, uses default; if specified, used as-is) | `{}` |

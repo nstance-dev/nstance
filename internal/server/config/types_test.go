@@ -214,6 +214,16 @@ func TestConfigValidation(t *testing.T) {
 		if err != nil {
 			t.Errorf("Valid config should not have validation errors: %v", err)
 		}
+
+		config.Shard.Infra.Provider = "google"
+		config.Shard.LeaderNetwork = &LeaderNetworkConfig{IP: "fd00::5"}
+		if err := config.Validate(); err == nil || !strings.Contains(err.Error(), "leader_network.address_name is required") {
+			t.Fatalf("Google config without a reserved address name: got %v", err)
+		}
+		config.Shard.LeaderNetwork.AddressName = "leader"
+		if err := config.Validate(); err != nil {
+			t.Fatalf("Google config with a reserved address name: %v", err)
+		}
 	})
 
 	t.Run("InvalidPort", func(t *testing.T) {

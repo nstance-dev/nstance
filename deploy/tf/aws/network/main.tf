@@ -80,7 +80,7 @@ resource "aws_egress_only_internet_gateway" "main" {
 # Flatten subnets: role key -> zone -> list -> individual subnet definitions
 # Key format: "role/zone/index"
 locals {
-  subnet_definitions = merge([
+  subnet_inputs = merge([
     for role, zones in var.subnets : merge([
       for zone, defs in zones : {
         for idx, def in defs : "${role}/${zone}/${idx}" => {
@@ -100,6 +100,17 @@ locals {
       }
     ]...)
   ]...)
+
+  # Servers must reach the internet before they can create Nstance NAT instances.
+  # Existing subnets keep their caller-managed networking.
+  subnet_definitions = {
+    for key, subnet in local.subnet_inputs : key => merge(subnet,
+      subnet.role == "nstance-server" && !subnet.existing ? {
+        public     = var.nat_mode != "provider"
+        nat_subnet = var.nat_mode == "provider" ? coalesce(subnet.nat_subnet, "public") : null
+      } : {}
+    )
+  }
 
   # Workload subnets may be IPv6-native. NAT service subnets retain IPv4
   # because both NAT Gateway and Nstance translators require it.
@@ -172,7 +183,7 @@ locals {
         for idx, def in defs : {
           id     = local.all_subnet_ids["${role}/${zone}/${idx}"]
           shards = try(def.shards, [])
-          public = try(def.public, false)
+          public = local.subnet_definitions["${role}/${zone}/${idx}"].public
         }
       ]
     }

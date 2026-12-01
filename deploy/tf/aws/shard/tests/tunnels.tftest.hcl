@@ -31,7 +31,7 @@ variables {
     vpc_id        = "vpc-test"
     vpc_cidr_ipv4 = "10.0.0.0/16"
     nat_mode      = "none"
-    subnets       = { nstance = { us-west-2a = [{ id = "subnet-server" }] } }
+    subnets       = { nstance-server = { us-west-2a = [{ id = "subnet-server" }] } }
     load_balancers = {
       native = {
         security_group_id = "sg-nlb"
@@ -50,6 +50,28 @@ variables {
 
 run "tunnel_config" {
   variables {
+    templates = {
+      control_plane = {
+        kind = "knc"
+        arch = "arm64"
+        vars = { REPLICAS = 2 }
+        files = {
+          "mutable.env" = { kind = "env", template = { CLUSTER_ID = "test" } }
+          "ca.pem"      = { kind = "secret", source = "ca" }
+        }
+      }
+      nat = {
+        kind          = "nat"
+        arch          = "amd64"
+        instance_type = null
+        args          = null
+        vars          = null
+        userdata      = null
+        files = {
+          "mutable.env" = { kind = "env", template = { NAT_IPV4_SOURCE_CIDRS = "10.0.0.0/16" } }
+        }
+      }
+    }
     tunnels = {
       api = {
         listeners         = [{ target_port = 6443, proxy_port = 16443 }]
@@ -80,10 +102,25 @@ run "tunnel_config" {
       }
     }
     groups = {
-      default = { backend = { size = 1, subnet_pool = "nstance", load_balancers = ["native", "api", "ingress"] } }
+      default = { backend = { size = 1, subnet_pool = "nstance-server", load_balancers = ["native", "api", "ingress"] } }
     }
   }
 
+  assert {
+    condition = alltrue([
+      for name, template in var.templates :
+      jsonencode(jsondecode(aws_s3_object.shard_config.content).templates[name].files) == jsonencode(template.files)
+    ])
+    error_message = "Templates with different file structures must retain their own files unchanged."
+  }
+  assert {
+    condition = (
+      jsondecode(aws_s3_object.shard_config.content).templates.nat.args.ImageId == "{{ .Image.debian_13_amd64 }}" &&
+      !can(jsondecode(aws_s3_object.shard_config.content).templates.nat.instance_type) &&
+      jsondecode(aws_s3_object.shard_config.content).templates.control_plane.vars.REPLICAS == "2"
+    )
+    error_message = "Null optional fields must retain defaults and vars must remain strings."
+  }
   assert {
     condition = jsonencode(jsondecode(aws_s3_object.shard_config.content).tunnels) == jsonencode({
       api = {

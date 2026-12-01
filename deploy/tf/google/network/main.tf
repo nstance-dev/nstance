@@ -44,34 +44,49 @@ resource "google_compute_network" "main" {
 # Flatten subnets: role -> zone -> list -> individual subnet definitions
 # Key format: "role/zone/index"
 locals {
-  subnet_definitions = merge([
+  subnet_inputs = merge([
     for role, zones in var.subnets : merge([
       for zone, defs in zones : {
         for idx, def in defs : "${role}/${zone}/${idx}" => {
-          role        = role
-          zone        = zone
-          index       = idx
-          existing    = try(def.existing, null) != null
-          name        = try(def.existing, null)
-          ipv4_cidr   = try(def.ipv4_cidr, null)
-          ipv6_netnum = try(def.ipv6_netnum, null)
-          ipv6_cidr   = try(def.ipv6_cidr, null)
-          public      = try(def.public, false)
-          nat_gateway = try(def.nat_gateway, false)
-          nat_subnet  = try(def.nat_subnet, null)
-          shards      = try(def.shards, [])
+          role         = role
+          zone         = zone
+          index        = idx
+          existing     = try(def.existing, null) != null
+          name         = try(def.existing, null)
+          ipv4_cidr    = try(def.ipv4_cidr, null)
+          ipv4_enabled = coalesce(try(def.ipv4_enabled, null), var.ipv4_enabled)
+          ipv6_netnum  = try(def.ipv6_netnum, null)
+          ipv6_cidr    = try(def.ipv6_cidr, null)
+          public_ipv6  = try(def.public_ipv6, false)
+          public       = try(def.public, false)
+          nat_gateway  = try(def.nat_gateway, false)
+          nat_subnet   = try(def.nat_subnet, null)
+          shards       = try(def.shards, [])
         }
       }
     ]...)
   ]...)
 
+  # Servers must reach the internet before they can create Nstance NAT instances.
+  # Existing subnets keep their caller-managed networking.
+  subnet_definitions = {
+    for key, subnet in local.subnet_inputs : key => merge(subnet,
+      subnet.role == "nstance-server" && !subnet.existing ? {
+        public       = false
+        public_ipv6  = !var.ipv4_enabled && var.ipv6_enabled && var.nat_mode != "provider"
+        ipv4_enabled = var.ipv4_enabled
+        nat_subnet   = var.nat_mode == "provider" ? coalesce(subnet.nat_subnet, "public") : null
+      } : {}
+    )
+  }
+
   # Filter to only subnets that need creation (have ipv4_cidr, not existing)
   # Compute effective IPv6 CIDR from ipv6_netnum if set, otherwise use explicit ipv6_cidr
   subnets_to_create = {
     for k, v in local.subnet_definitions : k => merge(v, {
-      # Public service subnets retain IPv4 for the movable nstance-server leader
-      # address and for NAT translators. Workload subnets can remain IPv6-only.
-      ipv4_cidr = var.ipv4_enabled || v.public || (v.nat_gateway && var.nat_mode != "none") ? v.ipv4_cidr : null
+      # Keep IPv4 CIDRs on public and NAT gateway subnets for IPv4 internet access.
+      # Servers and workloads can use IPv6-only subnets; the leader NIC no longer needs IPv4.
+      ipv4_cidr = v.ipv4_enabled || v.public || (v.nat_gateway && var.nat_mode != "none") ? v.ipv4_cidr : null
       ipv6_cidr = v.ipv6_cidr != null ? v.ipv6_cidr : (
         v.ipv6_netnum != null && local.vpc_ipv6_cidr != null ? cidrsubnet(local.vpc_ipv6_cidr, 16, v.ipv6_netnum) : null
       )
@@ -108,6 +123,11 @@ locals {
   # Subnets with nat_subnet set (need Cloud NAT routing)
   nat_routed_subnets = { for k, v in local.subnet_definitions : k => v if v.nat_subnet != null }
 
+  nat64_subnets = var.ipv6_enabled ? toset([
+    for k, v in local.nat_routed_subnets : local.all_subnet_names[k]
+    if !v.ipv4_enabled && !v.public
+  ]) : toset([])
+
   # Map of all subnet names: key -> subnet_name
   all_subnet_names = merge(
     { for k, v in local.subnets_to_create : k => google_compute_subnetwork.managed[k].name },
@@ -138,7 +158,7 @@ locals {
         for idx, def in defs : {
           id     = local.all_subnet_names["${role}/${zone}/${idx}"]
           shards = try(def.shards, [])
-          public = try(def.public, false)
+          public = local.subnet_definitions["${role}/${zone}/${idx}"].public
         }
       ]
     }
@@ -161,7 +181,7 @@ resource "terraform_data" "validate_cidr_existing_exclusive" {
       error_message = "Subnet ${each.key}: ipv4_cidr and existing are mutually exclusive. Specify one or the other."
     }
     precondition {
-      condition     = each.value.ipv4_cidr != null || each.value.ipv6_cidr != null || each.value.ipv6_netnum != null || each.value.existing
+      condition     = each.value.ipv4_cidr != null || each.value.ipv6_cidr != null || each.value.ipv6_netnum != null || each.value.existing || (var.ipv6_enabled && each.value.public_ipv6)
       error_message = "Subnet ${each.key}: must specify an IP CIDR or existing subnet."
     }
   }
@@ -219,7 +239,7 @@ resource "terraform_data" "validate_ipv6_cidrs" {
 
   lifecycle {
     precondition {
-      condition     = each.value.ipv6_cidr != null
+      condition     = each.value.public_ipv6 || each.value.ipv6_cidr != null
       error_message = "Subnet ${each.key}: ipv6_enabled is true but no ipv6_netnum or ipv6_cidr was specified."
     }
   }
@@ -239,7 +259,7 @@ resource "google_compute_subnetwork" "managed" {
   stack_type = var.ipv6_enabled && !local.use_existing_vpc ? (
     each.value.ipv4_cidr != null ? "IPV4_IPV6" : "IPV6_ONLY"
   ) : "IPV4_ONLY"
-  ipv6_access_type = var.ipv6_enabled && !local.use_existing_vpc ? "INTERNAL" : null
+  ipv6_access_type = var.ipv6_enabled && !local.use_existing_vpc ? (each.value.public_ipv6 ? "EXTERNAL" : "INTERNAL") : null
 
   # Public subnets can have different purpose if needed
   purpose = each.value.public ? "PRIVATE" : "PRIVATE"
@@ -266,10 +286,13 @@ resource "google_compute_router_nat" "main" {
   region                               = local.region
   nat_ip_allocate_option               = "AUTO_ONLY"
   source_subnetwork_ip_ranges_to_nat   = "LIST_OF_SUBNETWORKS"
-  source_subnetwork_ip_ranges_to_nat64 = !var.ipv4_enabled && var.ipv6_enabled ? "LIST_OF_IPV6_SUBNETWORKS" : null
+  source_subnetwork_ip_ranges_to_nat64 = length(local.nat64_subnets) > 0 ? "LIST_OF_IPV6_SUBNETWORKS" : null
 
   dynamic "subnetwork" {
-    for_each = var.ipv4_enabled ? toset(local.nat_routed_subnet_names) : toset([])
+    for_each = toset([
+      for k, v in local.nat_routed_subnets : local.all_subnet_names[k]
+      if v.ipv4_enabled || v.public
+    ])
     content {
       name                    = subnetwork.value
       source_ip_ranges_to_nat = ["ALL_IP_RANGES"]
@@ -277,7 +300,7 @@ resource "google_compute_router_nat" "main" {
   }
 
   dynamic "nat64_subnetwork" {
-    for_each = !var.ipv4_enabled && var.ipv6_enabled ? toset(local.nat_routed_subnet_names) : toset([])
+    for_each = local.nat64_subnets
     content {
       name = nat64_subnetwork.value
     }
@@ -294,7 +317,7 @@ resource "google_compute_router_nat" "main" {
 # IPv6-only workloads require synthesized AAAA answers to reach IPv4 services
 # through either Cloud NAT64 or an Nstance NAT64 instance.
 resource "google_dns_policy" "dns64" {
-  count = var.ipv6_enabled && !var.ipv4_enabled && var.nat_mode != "none" ? 1 : 0
+  count = length(local.nat64_subnets) > 0 && var.nat_mode != "none" ? 1 : 0
 
   name    = "${local.name_prefix}-dns64"
   project = local.project_id

@@ -80,7 +80,7 @@ module "network" {
     }
 
     # Server subnets for nstance-server instances
-    "nstance" = {
+    "nstance-server" = {
       "us-east-1a" = [{
         ipv4_cidr  = "10.0.10.0/28"
         nat_subnet = "public"

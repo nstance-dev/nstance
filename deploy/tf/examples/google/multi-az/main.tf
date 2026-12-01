@@ -70,7 +70,7 @@ module "network" {
     }
 
     # Server subnets for nstance-server instances
-    "nstance" = {
+    "nstance-server" = {
       "us-central1-a" = [{
         ipv4_cidr   = "10.0.10.0/28"
         ipv6_netnum = 10
@@ -86,6 +86,13 @@ module "network" {
         ipv6_netnum = 12
         nat_subnet  = "public"
       }]
+    }
+
+    # Stable leader addresses use separate subnets from permanent server NICs.
+    "nstance-leader" = {
+      "us-central1-a" = [{ ipv4_cidr = "10.0.13.0/28", ipv6_netnum = 13 }]
+      "us-central1-b" = [{ ipv4_cidr = "10.0.14.0/28", ipv6_netnum = 14 }]
+      "us-central1-c" = [{ ipv4_cidr = "10.0.15.0/28", ipv6_netnum = 15 }]
     }
 
     # Control plane nodes
@@ -152,7 +159,7 @@ module "network" {
       listeners       = [{ port = 80 }, { port = 443 }]
       subnets         = "ingress"
       backend_subnets = "ingress"
-      proxy_subnets   = "nstance"
+      proxy_subnets   = "nstance-server"
       public          = true
     }
   }

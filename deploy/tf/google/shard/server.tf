@@ -8,13 +8,30 @@
 
 resource "google_compute_address" "server_leader" {
   name         = "${local.name_prefix}-server-leader-ip-${var.shard}"
-  subnetwork   = local.server_subnet_id
+  subnetwork   = try(local.filtered_subnets[var.server_leader_subnet][0], "")
   address_type = "INTERNAL"
-  ip_version   = var.network.ipv4_enabled ? "IPV4" : "IPV6"
-  purpose      = var.network.ipv4_enabled ? null : "GCE_ENDPOINT"
+  ip_version   = var.network.ipv6_enabled ? "IPV6" : "IPV4"
+  purpose      = var.network.ipv6_enabled ? "GCE_ENDPOINT" : null
   region       = local.region
 
   depends_on = [terraform_data.validate_server_subnet]
+
+  lifecycle {
+    precondition {
+      condition = (
+        length(try(local.filtered_subnets[var.server_leader_subnet], [])) > 0 &&
+        try(local.filtered_subnets[var.server_leader_subnet][0], "") != local.server_subnet_id
+      )
+      error_message = "Google leader Dynamic NICs require a separate server_leader_subnet role in network.subnets."
+    }
+  }
+}
+
+data "google_compute_subnetwork" "leader" {
+  count   = var.network.ipv6_enabled ? 0 : 1
+  name    = basename(google_compute_address.server_leader.subnetwork)
+  project = local.project_id
+  region  = local.region
 }
 
 # ============================================================================
@@ -39,16 +56,18 @@ locals {
   server_image = local.server_arch == "arm64" ? data.google_compute_image.debian_arm64.self_link : data.google_compute_image.debian_amd64.self_link
 
   default_server_userdata = templatefile("${path.module}/templates/server-userdata.sh.tpl", {
-    nstance_version = local.nstance_version
-    github_repo     = local.github_repo
-    binary_url      = var.nstance_server_binary_url
-    provider        = "google"
-    storage         = "gcs"
-    aws_region      = ""
-    google_project  = local.project_id
-    bucket          = var.cluster.bucket
-    shard           = var.shard
-    enable_ssm      = false
+    nstance_version     = local.nstance_version
+    github_repo         = local.github_repo
+    binary_url          = var.nstance_server_binary_url
+    provider            = "google"
+    storage             = "gcs"
+    aws_region          = ""
+    google_project      = local.project_id
+    bucket              = var.cluster.bucket
+    shard               = var.shard
+    enable_ssm          = false
+    leader_ipv4         = var.network.ipv6_enabled ? "" : google_compute_address.server_leader.address
+    leader_ipv4_gateway = var.network.ipv6_enabled ? "" : data.google_compute_subnetwork.leader[0].gateway_address
   })
   server_userdata = coalesce(var.server_userdata, local.default_server_userdata)
 }
@@ -56,6 +75,12 @@ locals {
 # ============================================================================
 # Server Instance Template
 # ============================================================================
+
+data "google_compute_subnetwork" "server" {
+  name    = basename(local.server_subnet_id)
+  project = local.project_id
+  region  = local.region
+}
 
 resource "google_compute_instance_template" "server" {
   name_prefix  = "${local.name_prefix}-server-${var.shard}-"
@@ -70,14 +95,21 @@ resource "google_compute_instance_template" "server" {
     disk_type    = "pd-balanced"
   }
 
+  # Each server keeps its own address for election and cloud access.
+  # Only the separate leader NIC moves during failover.
   network_interface {
     subnetwork = local.server_subnet_id
-    # The leader acquires the reserved IPv6 range during election. Standbys
-    # remain IPv4-only so the range can move without replacing an instance.
-    stack_type = "IPV4_ONLY"
+    stack_type = var.network.ipv6_enabled ? (var.network.ipv4_enabled ? "IPV4_IPV6" : "IPV6_ONLY") : "IPV4_ONLY"
 
     dynamic "access_config" {
       for_each = var.network.ipv4_enabled && var.network.nat_mode == "nstance" ? [1] : []
+      content {
+        network_tier = "PREMIUM"
+      }
+    }
+
+    dynamic "ipv6_access_config" {
+      for_each = !var.network.ipv4_enabled && var.network.ipv6_enabled && var.network.nat_mode != "provider" ? [1] : []
       content {
         network_tier = "PREMIUM"
       }
@@ -108,6 +140,13 @@ resource "google_compute_instance_template" "server" {
 
   lifecycle {
     create_before_destroy = true
+    precondition {
+      condition = (
+        var.network.ipv4_enabled || !var.network.ipv6_enabled || var.network.nat_mode == "provider" ||
+        data.google_compute_subnetwork.server.ipv6_access_type == "EXTERNAL"
+      )
+      error_message = "IPv6-only Nstance servers without provider NAT require an EXTERNAL IPv6 server subnet for independent bootstrap egress."
+    }
   }
 }
 

@@ -233,6 +233,7 @@ func IsUnhealthy(status string) bool {
 // LeaderNetwork contains the stable network configuration for shard leadership.
 // This is used to assign/release a stable IP address when acquiring/losing leadership.
 type LeaderNetwork struct {
-	IP          string // Stable leader IP address: AWS wait-for-routable, Google Cloud alias IP.
+	IP          string // Stable leader IP address, checked for local readiness before serving.
 	InterfaceID string // Provider resource ID: ENI ID for AWS, empty for Google Cloud.
+	AddressName string // Google Cloud reserved address to attach through a Dynamic NIC.
 }

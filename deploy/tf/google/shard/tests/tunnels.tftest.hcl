@@ -27,7 +27,10 @@ variables {
     vpc_id        = "projects/tunnel-test/global/networks/test"
     vpc_cidr_ipv4 = "10.0.0.0/16"
     nat_mode      = "none"
-    subnets       = { nstance = { us-central1-a = [{ id = "projects/tunnel-test/regions/us-central1/subnetworks/server" }] } }
+    subnets = {
+      nstance-server = { us-central1-a = [{ id = "projects/tunnel-test/regions/us-central1/subnetworks/server" }] }
+      nstance-leader = { us-central1-a = [{ id = "projects/tunnel-test/regions/us-central1/subnetworks/leader" }] }
+    }
     load_balancers = {
       native = {
         network_endpoint_groups = { us-central1-a = ["native-neg"] }
@@ -45,6 +48,28 @@ variables {
 
 run "tunnel_config" {
   variables {
+    templates = {
+      control_plane = {
+        kind = "knc"
+        arch = "arm64"
+        vars = { REPLICAS = 2 }
+        files = {
+          "mutable.env" = { kind = "env", template = { CLUSTER_ID = "test" } }
+          "ca.pem"      = { kind = "secret", source = "ca" }
+        }
+      }
+      nat = {
+        kind         = "nat"
+        arch         = "amd64"
+        machine_type = null
+        args         = null
+        vars         = null
+        userdata     = null
+        files = {
+          "mutable.env" = { kind = "env", template = { NAT_IPV4_SOURCE_CIDRS = "10.0.0.0/16" } }
+        }
+      }
+    }
     tunnels = {
       api = {
         listeners         = [{ target_port = 6443, proxy_port = 16443 }]
@@ -75,10 +100,25 @@ run "tunnel_config" {
       }
     }
     groups = {
-      default = { backend = { size = 1, subnet_pool = "nstance", load_balancers = ["native", "api", "ingress"] } }
+      default = { backend = { size = 1, subnet_pool = "nstance-server", load_balancers = ["native", "api", "ingress"] } }
     }
   }
 
+  assert {
+    condition = alltrue([
+      for name, template in var.templates :
+      jsonencode(jsondecode(google_storage_bucket_object.shard_config.content).templates[name].files) == jsonencode(template.files)
+    ])
+    error_message = "Templates with different file structures must retain their own files unchanged."
+  }
+  assert {
+    condition = (
+      jsondecode(google_storage_bucket_object.shard_config.content).templates.nat.args.SourceImage == "projects/debian-cloud/global/images/family/debian-13" &&
+      !can(jsondecode(google_storage_bucket_object.shard_config.content).templates.nat.instance_type) &&
+      jsondecode(google_storage_bucket_object.shard_config.content).templates.control_plane.vars.REPLICAS == "2"
+    )
+    error_message = "Null optional fields must retain defaults and vars must remain strings."
+  }
   assert {
     condition = jsonencode(jsondecode(google_storage_bucket_object.shard_config.content).tunnels) == jsonencode({
       api = {

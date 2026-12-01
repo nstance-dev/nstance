@@ -37,6 +37,7 @@ import (
 	"github.com/nstance-dev/nstance/v2/internal/server/health"
 	"github.com/nstance-dev/nstance/v2/internal/server/images"
 	"github.com/nstance-dev/nstance/v2/internal/server/infra"
+	"github.com/nstance-dev/nstance/v2/internal/server/infra/google"
 	"github.com/nstance-dev/nstance/v2/internal/server/infra/provider"
 	"github.com/nstance-dev/nstance/v2/internal/server/instances"
 	"github.com/nstance-dev/nstance/v2/internal/server/listeneractivity"
@@ -511,6 +512,7 @@ func NewRootCmd() *cobra.Command {
 			leaderNetwork = &infra.LeaderNetwork{
 				IP:          cfg.Shard.LeaderNetwork.IP,
 				InterfaceID: cfg.Shard.LeaderNetwork.InterfaceID,
+				AddressName: cfg.Shard.LeaderNetwork.AddressName,
 			}
 		}
 
@@ -912,6 +914,11 @@ func NewRootCmd() *cobra.Command {
 					if leaderNetwork.IP != "" {
 						if err := provider.WaitForIPBindable(ctx, logger, leaderNetwork.IP); err != nil {
 							return fmt.Errorf("failed waiting for leader IP to be available: %w", err)
+						}
+						if infraProvider.Kind() == "google" {
+							if err := google.WaitForLeaderRoute(ctx, leaderNetwork.IP); err != nil {
+								return fmt.Errorf("failed waiting for leader routing: %w", err)
+							}
 						}
 					}
 				}
