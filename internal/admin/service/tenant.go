@@ -11,8 +11,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/nstance-dev/nstance/v2/internal/identifiers"
-	"github.com/nstance-dev/nstance/v2/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/identifiers"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
 )
 
 // tenantConnector supplies independently selected shard connections.

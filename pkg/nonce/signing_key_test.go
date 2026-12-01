@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nstance-dev/nstance/v2/pkg/nonce"
+	"github.com/nstance-dev/nstance/v3/pkg/nonce"
 )
 
 // TestSigningKeyContract checks PKCS#8 interoperability, public fingerprints,

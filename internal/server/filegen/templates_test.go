@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/config"
-	"github.com/nstance-dev/nstance/v2/internal/server/localdb"
-	"github.com/nstance-dev/nstance/v2/internal/server/pki"
-	"github.com/nstance-dev/nstance/v2/internal/server/storage"
+	"github.com/nstance-dev/nstance/v3/internal/server/config"
+	"github.com/nstance-dev/nstance/v3/internal/server/localdb"
+	"github.com/nstance-dev/nstance/v3/internal/server/pki"
+	"github.com/nstance-dev/nstance/v3/internal/server/storage"
 )
 
 type testImageGetter map[string]string

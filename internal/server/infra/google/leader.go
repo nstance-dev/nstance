@@ -16,7 +16,7 @@ import (
 	"google.golang.org/api/googleapi"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/infra/provider"
+	"github.com/nstance-dev/nstance/v3/internal/server/infra/provider"
 )
 
 // AssignLeaderNetwork moves the reserved address using a Dynamic NIC without

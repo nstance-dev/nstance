@@ -15,7 +15,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/nstance-dev/nstance/v2/pkg/nonce"
+	"github.com/nstance-dev/nstance/v3/pkg/nonce"
 )
 
 // TestOperatorNonce checks registration scope, caller-selected expiry, unique

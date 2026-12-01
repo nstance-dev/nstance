@@ -24,9 +24,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	runtimeapi "k8s.io/cri-api/pkg/apis/runtime/v1"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/config"
-	"github.com/nstance-dev/nstance/v2/internal/server/secrets"
-	"github.com/nstance-dev/nstance/v2/internal/server/storage"
+	"github.com/nstance-dev/nstance/v3/internal/server/config"
+	"github.com/nstance-dev/nstance/v3/internal/server/secrets"
+	"github.com/nstance-dev/nstance/v3/internal/server/storage"
 )
 
 // DefaultRuntimeEndpoint is the local containerd CRI socket.

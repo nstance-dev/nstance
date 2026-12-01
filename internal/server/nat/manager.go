@@ -16,11 +16,11 @@ import (
 
 	"github.com/puidv7/puidv7-go"
 
-	"github.com/nstance-dev/nstance/v2/internal/proto"
-	"github.com/nstance-dev/nstance/v2/internal/server/config"
-	"github.com/nstance-dev/nstance/v2/internal/server/infra/provider"
-	"github.com/nstance-dev/nstance/v2/internal/server/instances"
-	"github.com/nstance-dev/nstance/v2/internal/server/localdb"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/server/config"
+	"github.com/nstance-dev/nstance/v3/internal/server/infra/provider"
+	"github.com/nstance-dev/nstance/v3/internal/server/instances"
+	"github.com/nstance-dev/nstance/v3/internal/server/localdb"
 )
 
 // ErrNotReady indicates that a required NAT instance has not registered and reported health.

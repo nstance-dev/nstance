@@ -20,7 +20,7 @@ import (
 	"google.golang.org/api/option"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/infra/provider"
+	"github.com/nstance-dev/nstance/v3/internal/server/infra/provider"
 )
 
 // TestCreateInstanceDiskSize verifies boot disk sizing through the Compute API.

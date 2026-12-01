@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/nstance-dev/nstance/v2/internal/admin/service"
-	"github.com/nstance-dev/nstance/v2/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/admin/service"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
 )
 
 // tenantConnector is the existing connector surface needed by tenant commands.

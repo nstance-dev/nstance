@@ -14,10 +14,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nstance-dev/nstance/v2/internal/admin/server"
-	"github.com/nstance-dev/nstance/v2/internal/admin/service"
-	"github.com/nstance-dev/nstance/v2/internal/identity"
-	"github.com/nstance-dev/nstance/v2/internal/renewal"
+	"github.com/nstance-dev/nstance/v3/internal/admin/server"
+	"github.com/nstance-dev/nstance/v3/internal/admin/service"
+	"github.com/nstance-dev/nstance/v3/internal/identity"
+	"github.com/nstance-dev/nstance/v3/internal/renewal"
 )
 
 var serveCmd = &cobra.Command{

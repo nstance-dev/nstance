@@ -11,7 +11,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/nstance-dev/nstance/v2/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 )

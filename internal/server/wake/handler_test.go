@@ -13,8 +13,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/nstance-dev/nstance/v2/internal/proxy"
-	"github.com/nstance-dev/nstance/v2/internal/server/localdb"
+	"github.com/nstance-dev/nstance/v3/internal/proxy"
+	"github.com/nstance-dev/nstance/v3/internal/server/localdb"
 )
 
 // handlerState records test wake operations.

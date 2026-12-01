@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nstance-dev/nstance/v2/internal/buildvars"
+	"github.com/nstance-dev/nstance/v3/internal/buildvars"
 )
 
 var rootCmd = &cobra.Command{

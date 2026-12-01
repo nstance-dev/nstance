@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/storage"
+	"github.com/nstance-dev/nstance/v3/internal/server/storage"
 )
 
 // TestObjectStorageStore verifies text preservation and invalid-write rejection with and without encryption.

@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/secrets"
-	"github.com/nstance-dev/nstance/v2/pkg/nonce"
+	"github.com/nstance-dev/nstance/v3/internal/server/secrets"
+	"github.com/nstance-dev/nstance/v3/pkg/nonce"
 )
 
 // NonceRequest contains parameters for generating a registration nonce.

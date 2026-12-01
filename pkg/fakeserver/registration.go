@@ -12,9 +12,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/nstance-dev/nstance/v2/internal/proto"
-	"github.com/nstance-dev/nstance/v2/internal/server/pki"
-	"github.com/nstance-dev/nstance/v2/pkg/nonce"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/server/pki"
+	"github.com/nstance-dev/nstance/v3/pkg/nonce"
 )
 
 type registrationService struct {

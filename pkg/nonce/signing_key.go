@@ -10,7 +10,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/nstance-dev/nstance/v2/internal/server/keys"
+	"github.com/nstance-dev/nstance/v3/internal/server/keys"
 )
 
 // GenerateSigningKey returns an unencrypted PKCS#8 Ed25519 private key in PEM

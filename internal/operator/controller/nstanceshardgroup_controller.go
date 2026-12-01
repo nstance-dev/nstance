@@ -19,9 +19,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	infrastructurev1beta1 "github.com/nstance-dev/nstance/v2/api/v1beta1"
-	"github.com/nstance-dev/nstance/v2/internal/operator/connection"
-	"github.com/nstance-dev/nstance/v2/internal/proto"
+	infrastructurev1beta1 "github.com/nstance-dev/nstance/v3/api/v1beta1"
+	"github.com/nstance-dev/nstance/v3/internal/operator/connection"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
 )
 
 const (

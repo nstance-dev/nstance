@@ -13,7 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/nstance-dev/nstance/v2/internal/admin/service"
+	"github.com/nstance-dev/nstance/v3/internal/admin/service"
 )
 
 var configStatusCmd = &cobra.Command{

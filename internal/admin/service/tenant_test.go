@@ -14,7 +14,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/nstance-dev/nstance/v2/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
 )
 
 // tenantClient records service requests and supplies controllable RPC outcomes.

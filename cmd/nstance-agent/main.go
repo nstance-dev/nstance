@@ -7,7 +7,7 @@ package main
 import (
 	"os"
 
-	"github.com/nstance-dev/nstance/v2/internal/agent/cmd"
+	"github.com/nstance-dev/nstance/v3/internal/agent/cmd"
 )
 
 func main() {

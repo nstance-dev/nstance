@@ -20,8 +20,8 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/nstance-dev/nstance/v2/internal/admin/service"
-	"github.com/nstance-dev/nstance/v2/internal/proto"
+	"github.com/nstance-dev/nstance/v3/internal/admin/service"
+	"github.com/nstance-dev/nstance/v3/internal/proto"
 )
 
 // tenantTestClient records the actual requests delivered to the RPC client.
