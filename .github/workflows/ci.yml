@@ -20,20 +20,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: '1.26.2'
+          go-version-file: go.mod
 
       - name: Set up Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
         with:
           version: v3.18.5
 
       - name: Set up OpenTofu
-        uses: opentofu/setup-opentofu@v1
+        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
         with:
           tofu_version: 1.11.1
 
@@ -56,6 +56,34 @@ jobs:
         run: make test
 
       - name: Upload coverage
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
         with:
           files: ./coverage.out
+
+  images:
+    name: Build and check Linux images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3
+        with:
+          version: 2026.10.3
+      - name: Install ocimage
+        run: |
+          go install github.com/podplane/ocimage@v1.0.9
+          echo "OCIMAGE_STORE=$RUNNER_TEMP/ocimage" >> "$GITHUB_ENV"
+      - name: Build both architectures and check linkage
+        run: |
+          make images
+          bash scripts/check-linux-binaries.sh bin/linux_*/nstance-{server,agent,operator,admin}
+      - name: Check native image startup
+        run: |
+          for component in server agent operator admin; do
+            image="ghcr.io/nstance-dev/nstance-$component:dev"
+            ocimage save --platform linux/amd64 "$image" | docker load
+            test "$(docker image inspect --format '{{.Config.User}}' "$image")" = '65532'
+            test "$(docker run --rm "$image" --version)" = "nstance-$component dev"
+          done

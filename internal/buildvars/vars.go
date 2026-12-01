@@ -4,13 +4,13 @@
 
 package buildvars
 
-// set during build time
+// Defaults are used when building without linker-injected metadata.
 var (
-	buildVersion = ""
-	buildDate    = ""
-	commitHash   = ""
-	commitDate   = ""
-	commitBranch = ""
+	buildVersion = "dev"
+	buildDate    = "unknown"
+	commitHash   = "unknown"
+	commitDate   = "unknown"
+	commitBranch = "unknown"
 )
 
 // BuildVersion returns immutable build version
@@ -28,7 +28,7 @@ func CommitHash() string {
 	return commitHash
 }
 
-// CommitDate returns immutable build date
+// CommitDate returns the source commit's timestamp.
 func CommitDate() string {
 	return commitDate
 }

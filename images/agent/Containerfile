@@ -2,43 +2,11 @@
 # Copyright The Nstance Authors
 # SPDX-License-Identifier: Apache-2.0
 
-# Build stage
-FROM golang:1.26.2-alpine AS builder
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
-WORKDIR /workspace
-
-# Copy go mod files
-COPY go.mod go.sum ./
-RUN go mod download
-
-# Copy source code
-COPY . .
-
-# Build the agent
 ARG TARGETOS
 ARG TARGETARCH
-ARG VERSION=dev
-ARG COMMIT_HASH=unknown
-ARG BUILD_DATE=unknown
 
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
-    go build -a -trimpath \
-    -ldflags="-w -s \
-    -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildVersion=${VERSION} \
-    -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildDate=${BUILD_DATE} \
-    -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash=${COMMIT_HASH}" \
-    -o /nstance-agent \
-    ./cmd/nstance-agent
-
-# Runtime stage
-FROM gcr.io/distroless/static:nonroot
-
-WORKDIR /
-
-# Copy the binary from builder
-COPY --from=builder /nstance-agent /nstance-agent
-
-# Use distroless nonroot user
-USER nonroot:nonroot
+COPY bin/${TARGETOS}_${TARGETARCH}/nstance-agent /nstance-agent
 
 ENTRYPOINT ["/nstance-agent"]

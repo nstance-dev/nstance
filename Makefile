@@ -6,17 +6,19 @@ YAML_HEADER := \# Nstance <https://nstance.dev>\n\# Copyright The Nstance Author
 
 CURRENT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
-BUILD_VERSION=$(shell git describe --tags --dirty --always)
-BUILD_DATE=$(shell date -u '+%Y-%m-%dT%H:%M:%S')
-COMMIT_HASH=$(shell git rev-parse --short HEAD)
-COMMIT_DATE=$(shell git log -1 --format=%cd --date=format:'%Y-%m-%dT%H:%M:%S')
-COMMIT_BRANCH=$(shell git rev-parse --abbrev-ref HEAD)
+BUILD_VERSION ?= dev
+BUILD_DATE := $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
+COMMIT_HASH := $(shell git rev-parse HEAD)
+COMMIT_DATE := $(shell git log -1 --format=%cI)
+COMMIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD)
 
 BUILDVARS_PKG=github.com/nstance-dev/nstance/v3/internal/buildvars
 
 GO ?= go
 BINARYDIR=$(CURRENT)bin
 BINARIES=nstance-server nstance-agent nstance-operator nstance-admin
+IMAGE_COMPONENTS=server agent operator admin
+IMAGE_SBOM ?= false
 TEST_PROVIDERS=aws google
 TEST_PREPARE_TARGETS=$(addsuffix -prepare,$(TEST_PROVIDERS))
 TEST_UPLOAD_TARGETS=$(addsuffix -upload,$(TEST_PROVIDERS))
@@ -400,86 +402,28 @@ tag: ## Tag the current commit with a version (VERSION=vX.Y.Z)
 	echo "To push the tag, run:"; \
 	echo "  git push origin $(VERSION)"
 
-images: image-operator image-agent image-server image-admin ## Build all container images
+images: $(addprefix image-,$(IMAGE_COMPONENTS)) ## Build multi-arch images locally with ocimage
 
-image-operator: ## Build the operator container image
-	docker build -f $(CURRENT)images/operator/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-operator:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-operator:latest \
-		$(CURRENT)
+$(addprefix image-,$(IMAGE_COMPONENTS)): image-%:
+	@for arch in amd64 arm64; do \
+		$(MAKE) nstance-$* GOOS=linux GOARCH=$$arch BINARYDIR=$(CURRENT)bin/linux_$$arch \
+			BUILD_VERSION=$(BUILD_VERSION) BUILD_DATE=$(BUILD_DATE) || exit $$?; \
+	done
+	$(MAKE) package-$*
 
-image-agent: ## Build the agent container image
-	docker build -f $(CURRENT)images/agent/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-agent:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-agent:latest \
-		$(CURRENT)
+.PHONY: $(addprefix package-,$(IMAGE_COMPONENTS))
+$(addprefix package-,$(IMAGE_COMPONENTS)): package-%:
+	ocimage build --platform linux/amd64,linux/arm64 \
+		-f $(CURRENT)images/$*/Containerfile --sbom=$(IMAGE_SBOM) \
+		--label org.opencontainers.image.source=https://github.com/nstance-dev/nstance \
+		--label org.opencontainers.image.revision=$(COMMIT_HASH) \
+		--label org.opencontainers.image.version=$(BUILD_VERSION) \
+		--label org.opencontainers.image.created=$(BUILD_DATE) \
+		--label org.opencontainers.image.licenses=Apache-2.0 \
+		-t ghcr.io/nstance-dev/nstance-$*:$(BUILD_VERSION) $(CURRENT)
 
-image-server: ## Build the server container image
-	docker build -f $(CURRENT)images/server/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-server:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-server:latest \
-		$(CURRENT)
+publish: $(addprefix publish-,$(IMAGE_COMPONENTS)) ## Publish multi-arch images with SPDX SBOMs
 
-image-admin: ## Build the admin container image
-	docker build -f $(CURRENT)images/admin/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-admin:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-admin:latest \
-		$(CURRENT)
-
-publish: publish-operator publish-agent publish-server publish-admin ## Publish all multi-arch container images
-
-publish-operator: ## Publish the multi-arch operator container image
-	docker buildx build --platform linux/amd64,linux/arm64 \
-		-f $(CURRENT)images/operator/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-operator:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-operator:latest \
-		--push \
-		$(CURRENT)
-
-publish-agent: ## Publish the multi-arch agent container image
-	docker buildx build --platform linux/amd64,linux/arm64 \
-		-f $(CURRENT)images/agent/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-agent:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-agent:latest \
-		--push \
-		$(CURRENT)
-
-publish-server: ## Publish the multi-arch server container image
-	docker buildx build --platform linux/amd64,linux/arm64 \
-		-f $(CURRENT)images/server/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-server:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-server:latest \
-		--push \
-		$(CURRENT)
-
-publish-admin: ## Publish the multi-arch admin container image
-	docker buildx build --platform linux/amd64,linux/arm64 \
-		-f $(CURRENT)images/admin/Containerfile \
-		--build-arg VERSION=$(BUILD_VERSION) \
-		--build-arg COMMIT_HASH=$(COMMIT_HASH) \
-		--build-arg BUILD_DATE=$(BUILD_DATE) \
-		-t ghcr.io/nstance-dev/nstance-admin:$(BUILD_VERSION) \
-		-t ghcr.io/nstance-dev/nstance-admin:latest \
-		--push \
-		$(CURRENT)
+$(addprefix publish-,$(IMAGE_COMPONENTS)): publish-%:
+	$(MAKE) image-$* IMAGE_SBOM=true
+	ocimage push ghcr.io/nstance-dev/nstance-$*:$(BUILD_VERSION)

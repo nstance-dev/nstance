@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 .git/
+.amp/
 **/.terraform/
-bin/
+bin/*
+!bin/linux_amd64/
+!bin/linux_arm64/
 dist/
 temp/
 *.out

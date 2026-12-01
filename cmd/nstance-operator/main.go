@@ -7,6 +7,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"os"
 
 	"k8s.io/apimachinery/pkg/runtime"
@@ -22,6 +23,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	infrastructurev1beta1 "github.com/nstance-dev/nstance/v3/api/v1beta1"
+	"github.com/nstance-dev/nstance/v3/internal/buildvars"
 	"github.com/nstance-dev/nstance/v3/internal/operator/config"
 	"github.com/nstance-dev/nstance/v3/internal/operator/connection"
 	"github.com/nstance-dev/nstance/v3/internal/operator/controller"
@@ -46,7 +48,9 @@ func main() {
 	var probeAddr string
 	var configPath string
 	var disableWebhooks bool
+	var showVersion bool
 
+	flag.BoolVar(&showVersion, "version", false, "Show version information")
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
@@ -63,7 +67,18 @@ func main() {
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
 
+	if showVersion {
+		fmt.Printf("nstance-operator %s\n", buildvars.BuildVersion())
+		return
+	}
+
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+	setupLog.Info("starting nstance-operator",
+		"version", buildvars.BuildVersion(),
+		"buildDate", buildvars.BuildDate(),
+		"commitHash", buildvars.CommitHash(),
+		"commitDate", buildvars.CommitDate(),
+		"commitBranch", buildvars.CommitBranch())
 
 	opConfig, err := config.LoadConfigFromFile(configPath)
 	if err != nil {

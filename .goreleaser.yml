@@ -6,12 +6,16 @@ version: 2
 
 before:
   hooks:
-    - go mod tidy
+    - go mod tidy -diff
 
 builds:
   - id: nstance-server
     main: ./cmd/nstance-server
     binary: nstance-server
+    flags: [-trimpath]
+    hooks:
+      post: &check_linux_binary
+        - cmd: bash scripts/check-linux-binaries.sh {{ .Path }}
     env:
       - CGO_ENABLED=1
     goos:
@@ -32,13 +36,16 @@ builds:
       - -s -w
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildVersion={{.Version}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildDate={{.Date}}
-      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.ShortCommit}}
+      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.FullCommit}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitDate={{.CommitDate}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitBranch={{.Branch}}
 
   - id: nstance-agent
     main: ./cmd/nstance-agent
     binary: nstance-agent
+    flags: [-trimpath]
+    hooks:
+      post: *check_linux_binary
     env:
       - CGO_ENABLED=0
     goos:
@@ -50,13 +57,16 @@ builds:
       - -s -w
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildVersion={{.Version}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildDate={{.Date}}
-      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.ShortCommit}}
+      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.FullCommit}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitDate={{.CommitDate}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitBranch={{.Branch}}
 
   - id: nstance-operator
     main: ./cmd/nstance-operator
     binary: nstance-operator
+    flags: [-trimpath]
+    hooks:
+      post: *check_linux_binary
     env:
       - CGO_ENABLED=0
     goos:
@@ -68,13 +78,16 @@ builds:
       - -s -w
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildVersion={{.Version}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildDate={{.Date}}
-      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.ShortCommit}}
+      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.FullCommit}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitDate={{.CommitDate}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitBranch={{.Branch}}
 
   - id: nstance-admin
     main: ./cmd/nstance-admin
     binary: nstance-admin
+    flags: [-trimpath]
+    hooks:
+      post: *check_linux_binary
     env:
       - CGO_ENABLED=0
     goos:
@@ -86,7 +99,7 @@ builds:
       - -s -w
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildVersion={{.Version}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.buildDate={{.Date}}
-      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.ShortCommit}}
+      - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitHash={{.FullCommit}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitDate={{.CommitDate}}
       - -X github.com/nstance-dev/nstance/v3/internal/buildvars.commitBranch={{.Branch}}
 
