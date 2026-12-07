@@ -59,13 +59,18 @@ func (r *fakeRunner) Run(ctx context.Context, name string, ready func(bool)) err
 type streamServer struct {
 	proto.UnimplementedTunnelServiceServer
 	connected chan grpc.BidiStreamingServer[proto.TunnelStatus, proto.TunnelDesiredState]
+	finished  chan struct{}
 }
 
 // Manage records an initiated supervisor connection.
 func (s *streamServer) Manage(stream grpc.BidiStreamingServer[proto.TunnelStatus, proto.TunnelDesiredState]) error {
 	s.connected <- stream
-	<-stream.Context().Done()
-	return stream.Context().Err()
+	select {
+	case <-stream.Context().Done():
+		return stream.Context().Err()
+	case <-s.finished:
+		return nil
+	}
 }
 
 // TestServiceInitiatesConnection verifies the supervisor dials the server and reports status.
@@ -218,7 +223,7 @@ func TestServiceReportsDrainFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			server := grpc.NewServer()
-			peer := &streamServer{connected: make(chan grpc.BidiStreamingServer[proto.TunnelStatus, proto.TunnelDesiredState], 1)}
+			peer := &streamServer{connected: make(chan grpc.BidiStreamingServer[proto.TunnelStatus, proto.TunnelDesiredState], 1), finished: make(chan struct{})}
 			proto.RegisterTunnelServiceServer(server, peer)
 			go func() { _ = server.Serve(listener) }()
 			defer server.Stop()
@@ -246,6 +251,10 @@ func TestServiceReportsDrainFailure(t *testing.T) {
 			if status.State != proto.TunnelStatus_TUNNEL_STATUS_STATE_FAILED || status.GetError() == "" || (!expiry && status.Revision != 2) {
 				t.Fatalf("drain failure status = %v", status)
 			}
+			if _, err := stream.Recv(); !errors.Is(err, io.EOF) {
+				t.Fatalf("expected half-close after failure, got %v", err)
+			}
+			close(peer.finished)
 			select {
 			case err := <-done:
 				if !errors.Is(err, ErrDrain) {

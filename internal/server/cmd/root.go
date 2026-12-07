@@ -916,7 +916,7 @@ func NewRootCmd() *cobra.Command {
 							return fmt.Errorf("failed waiting for leader IP to be available: %w", err)
 						}
 						if infraProvider.Kind() == "google" {
-							if err := google.WaitForLeaderRoute(ctx, leaderNetwork.IP); err != nil {
+							if err := google.EnsureLeaderRoute(ctx, leaderNetwork.IP); err != nil {
 								return fmt.Errorf("failed waiting for leader routing: %w", err)
 							}
 						}

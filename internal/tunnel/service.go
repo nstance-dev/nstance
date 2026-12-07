@@ -110,7 +110,9 @@ func (s *Service) Run(ctx context.Context) error {
 }
 
 // session exchanges status and leased desired state over one connection.
-func (s *Service) session(ctx context.Context) error {
+func (s *Service) session(ctx context.Context) (err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	conn, err := grpc.NewClient("unix://"+s.socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		return err
@@ -137,6 +139,29 @@ func (s *Service) session(ctx context.Context) error {
 				return
 			}
 			if recvErr != nil {
+				return
+			}
+		}
+	}()
+	defer func() {
+		if !errors.Is(err, ErrDrain) {
+			return
+		}
+		// Send only queues messages. Half-close and await the server's response
+		// so closing conn cannot discard the final failure status.
+		_ = stream.CloseSend()
+		timer := time.NewTimer(5 * time.Second)
+		defer timer.Stop()
+		for {
+			select {
+			case item := <-received:
+				if item.err != nil {
+					return
+				}
+			case <-ctx.Done():
+				return
+			case <-timer.C:
+				s.logger.Warn("timed out waiting for tunnel failure acknowledgement")
 				return
 			}
 		}

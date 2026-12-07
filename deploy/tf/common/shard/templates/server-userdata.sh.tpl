@@ -96,11 +96,16 @@ if [ -f /etc/netplan/90-default.yaml ]; then
   mv /etc/netplan/90-default.yaml /etc/netplan/90-default.yaml.disabled
   netplan apply
 fi
-%{ if leader_ipv4 != "" ~}
-# Keep replies from the leader IPv4 address on its Dynamic NIC. Networkd owns
-# these routes and rules, including removing them when the NIC is detached.
+
+# Reconfiguration can briefly remove the primary address. Wait for its address
+# family before downloading; otherwise curl can stall on an unusable IPv4 route.
+/usr/lib/systemd/systemd-networkd-wait-online --interface="$PRIMARY_IFACE:routable" \
+  --${leader_ipv6 != "" ? "ipv6" : "ipv4"} --timeout=60
+
+# Keep replies from the leader address on its Dynamic NIC. Networkd manages
+# the source rule and learned routes; detaching the NIC removes its routes.
 systemctl is-active --quiet systemd-networkd || {
-  echo "ERROR: IPv4 leader routing requires systemd-networkd (the Debian 13 default)" >&2
+  echo "ERROR: Leader routing requires systemd-networkd (the Debian 13 default)" >&2
   exit 1
 }
 
@@ -113,6 +118,16 @@ for config in "10-netplan-gcp.$PRIMARY_IFACE.2" "10-netplan-a-gcp.$PRIMARY_IFACE
 # Copyright The Nstance Authors
 # SPDX-License-Identifier: Apache-2.0
 
+%{ if leader_ipv6 != "" ~}
+[IPv6AcceptRA]
+RouteTable=102
+UseDNS=false
+
+# Nstance adds the missing default through the router learned in this table.
+
+[RoutingPolicyRule]
+From=${leader_ipv6}/128
+%{ else ~}
 [DHCPv4]
 RouteTable=102
 UseDNS=false
@@ -127,12 +142,12 @@ Table=102
 
 [RoutingPolicyRule]
 From=${leader_ipv4}/32
+%{ endif ~}
 Table=102
 Priority=102
 NETWORK
 done
 networkctl reload
-%{ endif ~}
 %{ endif ~}
 
 # Create data directory

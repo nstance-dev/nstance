@@ -66,6 +66,7 @@ locals {
     bucket              = var.cluster.bucket
     shard               = var.shard
     enable_ssm          = false
+    leader_ipv6         = var.network.ipv6_enabled ? google_compute_address.server_leader.address : ""
     leader_ipv4         = var.network.ipv6_enabled ? "" : google_compute_address.server_leader.address
     leader_ipv4_gateway = var.network.ipv6_enabled ? "" : data.google_compute_subnetwork.leader[0].gateway_address
   })

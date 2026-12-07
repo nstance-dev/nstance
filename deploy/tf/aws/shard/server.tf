@@ -75,6 +75,7 @@ locals {
     bucket              = var.cluster.bucket
     shard               = var.shard
     enable_ssm          = var.enable_ssm
+    leader_ipv6         = ""
     leader_ipv4         = ""
     leader_ipv4_gateway = ""
   })
