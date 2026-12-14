@@ -1,0 +1,8 @@
+# Nstance <https://nstance.dev>
+# Copyright The Nstance Authors
+# SPDX-License-Identifier: Apache-2.0
+
+# Copied to .github/CODEOWNERS in each Terraform module repository by
+# .github/workflows/tf-sync.yml.
+# Every change needs a maintainer's review
+* @nstance-dev/maintainers

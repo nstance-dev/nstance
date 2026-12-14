@@ -57,6 +57,8 @@ jobs:
 
           # Copy README without Hugo frontmatter
           sed '1{/^---$/!b};1,/^---$/d' docs/reference/opentofu-terraform.md > /tmp/aws/README.md
+          mkdir -p /tmp/aws/.github
+          cp deploy/tf/CODEOWNERS /tmp/aws/.github/CODEOWNERS
 
           # Copy examples and rewrite relative sources to registry syntax
           mkdir -p /tmp/aws/examples
@@ -89,6 +91,8 @@ jobs:
 
           # Copy README without Hugo frontmatter
           sed '1{/^---$/!b};1,/^---$/d' docs/reference/opentofu-terraform.md > /tmp/google/README.md
+          mkdir -p /tmp/google/.github
+          cp deploy/tf/CODEOWNERS /tmp/google/.github/CODEOWNERS
 
           # Copy examples and rewrite relative sources to registry syntax
           mkdir -p /tmp/google/examples
