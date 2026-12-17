@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 
   validate-version:
     runs-on: ubuntu-latest
@@ -59,11 +59,14 @@ jobs:
         uses: actions/setup-go@v5.6.0
         with:
           go-version-file: go.mod
+          # A poisoned cache from another branch must not reach a release
+          cache: false
 
       - name: Install build tools
         uses: jdx/mise-action@v3.6.3
         with:
           version: 2026.10.3
+          cache: false
 
       - name: Install Syft
         uses: anchore/sbom-action/download-syft@v0.21.0
@@ -103,7 +106,7 @@ jobs:
 
   terraform-modules:
     needs: goreleaser
-    uses: ./.github/workflows/tf-sync.yml
+    uses: ./.github/workflows/tf-sync.yml # zizmor: ignore[self-repository]
     with:
       source_sha: ${{ github.sha }}
       release_tag: ${{ github.ref_name }}
@@ -139,6 +142,8 @@ jobs:
         uses: actions/setup-go@v5.6.0
         with:
           go-version-file: go.mod
+          # A poisoned cache from another branch must not reach a release
+          cache: false
 
       - name: Install ocimage
         run: |
