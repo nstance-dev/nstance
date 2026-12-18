@@ -1,0 +1,16 @@
+# Nstance <https://nstance.dev>
+# Copyright The Nstance Authors
+# SPDX-License-Identifier: Apache-2.0
+
+[tools]
+zig = "0.17.0"
+# Live reload for the dev server, agent, and operator processes
+air = "1.67.5"
+# Helm and kubeconform, used by make helm-lint and make helm-validate
+helm = "4.3.3"
+kubeconform = "0.8.0"
+# Process manager and terminal multiplexer for the local dev environment
+overmind = "2.5.1"
+tmux = "3.8"
+# Shell script linter, used by make lint
+shellcheck = "0.12.0"
