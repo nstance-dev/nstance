@@ -8,11 +8,12 @@ root="$RUNNER_TEMP/tf-sync"
 mkdir -p "$root"
 publish=()
 
-# Check access and tag conflicts in both repositories before writing to either.
+# Token creation requests contents:write. Check installation scope, not user permissions.
+repositories=$(gh api installation/repositories)
 for provider in aws google; do
   repo="nstance-dev/terraform-$provider-nstance"
-  gh api "repos/$repo" | jq -e '.permissions.push and .default_branch == "main"' >/dev/null || {
-    echo "::error::Expected write access to $repo with default branch main"
+  jq -e --arg repo "$repo" 'any(.repositories[]; .full_name == $repo and .default_branch == "main")' <<< "$repositories" >/dev/null || {
+    echo "::error::Expected $repo with default branch main in the App installation"
     exit 1
   }
   gh repo clone "$repo" "$root/$provider" -- --branch main --single-branch
