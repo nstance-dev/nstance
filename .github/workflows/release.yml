@@ -111,8 +111,7 @@ jobs:
       source_sha: ${{ github.sha }}
       release_tag: ${{ github.ref_name }}
     secrets:
-      AWS_REPO_DEPLOY_KEY: ${{ secrets.AWS_REPO_DEPLOY_KEY }}
-      GOOGLE_REPO_DEPLOY_KEY: ${{ secrets.GOOGLE_REPO_DEPLOY_KEY }}
+      TF_SYNC_APP_KEY: ${{ secrets.TF_SYNC_APP_KEY }}
 
   container-images:
     runs-on: ubuntu-latest

@@ -15,7 +15,12 @@ on:
     paths:
       - 'deploy/tf/**'
       - 'docs/reference/opentofu-terraform.md'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      preflight:
+        description: Check App access without publishing
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       source_sha:
@@ -27,21 +32,21 @@ on:
         required: true
         type: string
     secrets:
-      AWS_REPO_DEPLOY_KEY:
-        required: true
-      GOOGLE_REPO_DEPLOY_KEY:
+      TF_SYNC_APP_KEY:
         required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: terraform-module-sync-${{ inputs.release_tag || 'main' }}
+  group: terraform-module-sync-${{ inputs.preflight && github.run_id || inputs.release_tag || 'main' }}
   cancel-in-progress: false
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main' || inputs.release_tag != ''
     runs-on: ubuntu-latest
+    environment: publish-tf-modules
     env:
       SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
       RELEASE_TAG: ${{ inputs.release_tag }}
@@ -118,60 +123,18 @@ jobs:
           ls -la /tmp/google/modules/
           ls -la /tmp/google/examples/
 
-      - name: Setup SSH for deploy keys
-        run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan github.com >> ~/.ssh/known_hosts
+      - name: Generate Terraform sync token
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          app-id: ${{ vars.TF_SYNC_APP_ID }}
+          private-key: ${{ secrets.TF_SYNC_APP_KEY }}
+          owner: nstance-dev
+          repositories: terraform-aws-nstance,terraform-google-nstance
+          permission-contents: write
 
       - name: Publish Terraform modules
         env:
-          AWS_SSH_KEY: ${{ secrets.AWS_REPO_DEPLOY_KEY }}
-          GOOGLE_SSH_KEY: ${{ secrets.GOOGLE_REPO_DEPLOY_KEY }}
-        run: |
-          trap 'rm -f ~/.ssh/id_ed25519' EXIT
-          for provider in aws google; do
-            if [[ "$provider" == aws ]]; then
-              echo "$AWS_SSH_KEY" > ~/.ssh/id_ed25519
-            else
-              echo "$GOOGLE_SSH_KEY" > ~/.ssh/id_ed25519
-            fi
-            chmod 600 ~/.ssh/id_ed25519
-
-            repo="terraform-${provider}-nstance"
-            git clone --branch main --single-branch --no-tags "git@github.com:nstance-dev/${repo}.git" "/tmp/${provider}-repo"
-            rsync -a --delete --exclude .git "/tmp/${provider}/" "/tmp/${provider}-repo/"
-
-            cd "/tmp/${provider}-repo"
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add .
-
-            if [[ -n "$RELEASE_TAG" ]]; then
-              git fetch origin 'refs/tags/*:refs/tags/*'
-              if git rev-parse --verify --quiet "refs/tags/${RELEASE_TAG}"; then
-                if [[ "$(git rev-parse "refs/tags/${RELEASE_TAG}^{tree}")" != "$(git write-tree)" ]]; then
-                  echo "::error::${repo} tag ${RELEASE_TAG} already exists with different contents"
-                  exit 1
-                fi
-                echo "${repo} tag ${RELEASE_TAG} already matches ${SOURCE_SHA}"
-                continue
-              fi
-            elif git diff --cached --quiet; then
-              echo "No changes to sync to ${repo}"
-              continue
-            fi
-
-            if ! git diff --cached --quiet; then
-              git commit -m "Sync from nstance-dev/nstance@${SOURCE_SHA::8}"
-            fi
-
-            if [[ -n "$RELEASE_TAG" ]]; then
-              # Publish the exact release export, never rewind development main.
-              git tag -a "$RELEASE_TAG" -m "Terraform modules for nstance-dev/nstance@${SOURCE_SHA}"
-              git push origin "refs/tags/${RELEASE_TAG}"
-              echo "Published ${repo} tag ${RELEASE_TAG}"
-            else
-              git push origin main
-              echo "Synced ${repo}"
-            fi
-          done
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PREFLIGHT: ${{ inputs.preflight || false }}
+        run: bash scripts/publish-tf-modules.sh
